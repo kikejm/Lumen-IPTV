@@ -16,7 +16,6 @@ class NoveltyRepository(private val context: Context, private val settings: Sett
         lastSeenId = settings.load().lastSeenNovelty,
         installedOn = installedOn(),
         today = LocalDate.now(),
-        device = if (BuildConfig.FLAVOR == "mobile") Device.MOBILE else Device.TV,
     )
 
     suspend fun markSeen(novelty: Novelty) = settings.setLastSeenNovelty(novelty.id)
@@ -34,18 +33,9 @@ class NoveltyRepository(private val context: Context, private val settings: Sett
 
 /**
  * Solo cuenta la más reciente: si ya se ha visto, o la app se instaló ese día o después, no se
- * enseña ninguna (tampoco una anterior). Se quitan los pasos que no son de este [device]. [installedOn] `null` = no se tiene en cuenta.
+ * enseña ninguna (tampoco una anterior). [installedOn] `null` = no se tiene en cuenta.
  */
-internal fun pendingNovelty(
-    all: List<Novelty>,
-    lastSeenId: String,
-    installedOn: LocalDate?,
-    today: LocalDate,
-    device: Device,
-): Novelty? {
-    val latest = all
-        .map { n -> n.copy(steps = n.steps.filter { it.only == null || it.only == device }) }
-        .filter { it.date <= today && it.steps.isNotEmpty() }
-        .maxByOrNull { it.date } ?: return null
+internal fun pendingNovelty(all: List<Novelty>, lastSeenId: String, installedOn: LocalDate?, today: LocalDate): Novelty? {
+    val latest = all.filter { it.date <= today && it.steps.isNotEmpty() }.maxByOrNull { it.date } ?: return null
     return latest.takeIf { it.id != lastSeenId && (installedOn == null || installedOn < it.date) }
 }

@@ -60,6 +60,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -109,7 +110,8 @@ private fun WindowCard(novelty: Novelty, index: Int, width: Dp, maxHeight: Dp, o
     Box(Modifier.width(width).heightIn(max = maxHeight).clip(RoundedCornerShape(16.dp)).background(c.surface)) {
         Column {
             Column(Modifier.weight(1f, fill = false).verticalScroll(scroll)) {
-                StepImage(step)
+                // Móvil en horizontal: con los 220 dp el texto quedaba entero bajo el borde y no se veía que lo hubiera.
+                StepImage(step, height = if (maxHeight < 480.dp) 120.dp else 220.dp)
                 Column(Modifier.padding(start = 28.dp, end = 28.dp, top = 24.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         LText(
@@ -161,18 +163,18 @@ private fun Footer(index: Int, count: Int, label: String, onLater: () -> Unit, o
             }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End)) {
-            FooterButton("Más tarde", Color.Transparent, c.textSecondary, onLater)
+            FooterButton("Más tarde", Color.Transparent, c.textSecondary, onLater, style = Lumen.type.body)
             FooterButton(label, c.textPrimary, c.background, onPrimary)
         }
     }
 }
 
 @Composable
-private fun FooterButton(text: String, color: Color, textColor: Color, onClick: () -> Unit) {
+private fun FooterButton(text: String, color: Color, textColor: Color, onClick: () -> Unit, style: TextStyle = Lumen.type.headline) {
     TapSurface(onClick = onClick, radius = 50.dp, color = color, modifier = Modifier.heightIn(min = 48.dp)) {
         LText(
             text,
-            style = Lumen.type.headline.copy(fontSize = 15.sp),
+            style = style.copy(fontSize = 15.sp),
             color = textColor,
             maxLines = 1,
             modifier = Modifier.align(Alignment.Center).padding(horizontal = 16.dp, vertical = 8.dp),
@@ -198,10 +200,10 @@ private fun CloseButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
 
 /** La captura asoma por abajo sobre el fondo azul. Se recorta por la parte de abajo, nunca por arriba. */
 @Composable
-private fun StepImage(step: NoveltyStep) {
+private fun StepImage(step: NoveltyStep, height: Dp) {
     val c = Lumen.colors
     BoxWithConstraints(
-        Modifier.fillMaxWidth().height(220.dp)
+        Modifier.fillMaxWidth().height(height)
             .background(c.accent.copy(alpha = 0.35f).compositeOver(c.surface))
             .padding(start = 24.dp, top = 24.dp, end = 24.dp)
             .clip(RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp))

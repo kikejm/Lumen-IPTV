@@ -1,6 +1,5 @@
 package app.lumentv
 
-import app.lumentv.data.novelty.Device
 import app.lumentv.data.novelty.Novelties
 import app.lumentv.data.novelty.Novelty
 import app.lumentv.data.novelty.NoveltyStep
@@ -21,7 +20,7 @@ class NoveltyTest {
         Novelty(id, date, listOf(NoveltyStep("t", "x")), actionLabel = "Ver", destination = "guide")
 
     private fun pending(seen: String = "", installed: LocalDate? = longAgo, all: List<Novelty> = listOf(new, old)) =
-        pendingNovelty(all, seen, installed, today, Device.TV)?.id
+        pendingNovelty(all, seen, installed, today)?.id
 
     @Test fun `solo sale la mas reciente`() = assertEquals("nueva", pending())
 
@@ -38,15 +37,6 @@ class NoveltyTest {
 
     @Test fun `una con fecha futura espera a su dia`() =
         assertEquals("nueva", pending(all = listOf(new, novelty("futura", today.plusDays(1)))))
-
-    @Test fun `cada aparato ve solo sus pasos`() {
-        val both = new.copy(steps = listOf(NoveltyStep("los dos", "x"), NoveltyStep("movil", "x", only = Device.MOBILE)))
-        fun titles(n: Novelty, d: Device) = pendingNovelty(listOf(n), "", longAgo, today, d)?.steps?.map { it.title }
-        assertEquals(listOf("los dos"), titles(both, Device.TV))
-        assertEquals(listOf("los dos", "movil"), titles(both, Device.MOBILE))
-        // Si no le queda ningún paso, para ese aparato no hay novedad.
-        assertNull(titles(both.copy(steps = both.steps.drop(1)), Device.TV))
-    }
 
     @Test fun `sin novedades no hay nada que enseñar`() = assertNull(pending(all = emptyList()))
 

@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -89,12 +90,12 @@ fun NoveltyWindow(novelty: Novelty, onClose: (NoveltyClose) -> Unit) {
                     Spacer(Modifier.height(10.dp))
                     LText(step.title, style = Lumen.type.title.copy(fontSize = 28.sp, lineHeight = 34.sp), color = c.textPrimary)
                     Spacer(Modifier.height(8.dp))
-                    LText(step.text, style = Lumen.type.body.copy(fontSize = 18.sp, lineHeight = 26.sp), color = c.textSecondary)
+                    LText(step.tvText ?: step.text, style = Lumen.type.body.copy(fontSize = 18.sp, lineHeight = 26.sp), color = c.textSecondary)
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (novelty.steps.size > 1) StepDots(index, novelty.steps.size)
                     Spacer(Modifier.weight(1f))
-                    WindowButton("Más tarde", Color.Transparent, c.textSecondary, onClick = { onClose(NoveltyClose.LATER) })
+                    WindowButton("Más tarde", Color.Transparent, c.textSecondary, onClick = { onClose(NoveltyClose.LATER) }, style = Lumen.type.body)
                     Spacer(Modifier.width(12.dp))
                     WindowButton(
                         if (last) novelty.actionLabel else "Siguiente",
@@ -114,7 +115,7 @@ private val IMAGE_WIDTH = 340.dp
 
 /** Con foco: borde azul de 3 dp separado 3 dp y 105 % de tamaño, para distinguirlo desde el sofá. */
 @Composable
-private fun WindowButton(text: String, color: Color, textColor: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun WindowButton(text: String, color: Color, textColor: Color, onClick: () -> Unit, modifier: Modifier = Modifier, style: TextStyle = Lumen.type.headline) {
     FocusSurface(
         onClick = onClick,
         modifier = modifier.height(48.dp),
@@ -129,7 +130,7 @@ private fun WindowButton(text: String, color: Color, textColor: Color, onClick: 
         ringGap = 3.dp,
         showGlow = false,
     ) {
-        LText(text, style = Lumen.type.headline.copy(fontSize = 18.sp), maxLines = 1, modifier = Modifier.align(Alignment.Center).padding(horizontal = 20.dp))
+        LText(text, style = style.copy(fontSize = 18.sp), maxLines = 1, modifier = Modifier.align(Alignment.Center).padding(horizontal = 20.dp))
     }
 }
 

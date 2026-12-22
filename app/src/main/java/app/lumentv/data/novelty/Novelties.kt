@@ -13,10 +13,10 @@ import java.time.LocalDate
  *         NoveltyStep(
  *             title = "Título corto",      // en la tele, dos líneas como mucho
  *             text = "Una o dos frases.",
+ *             tvText = "…",                // solo si en la tele hay que decirlo de otra forma
  *             tvImage = R.drawable.novedad_guia_tv,         // siempre fija
  *             mobileImage = R.drawable.novedad_guia_movil,  // puede ser un WebP o GIF animado
  *         ),
- *         // Un paso de algo que solo está en una de las dos apps: `only = Device.MOBILE`.
  *     ),
  *     actionLabel = "Ver la guía",         // botón del último paso: un verbo, 18 caracteres como mucho
  *     destination = Routes.GUIDE,          // tiene que existir en la TV y en el móvil
@@ -40,10 +40,8 @@ data class Novelty(
 data class NoveltyStep(
     val title: String,
     val text: String,
+    /** Texto en la tele si no es el mismo, como al contar algo que solo está en la app del móvil. */
+    val tvText: String? = null,
     val tvImage: Int? = null,
     val mobileImage: Int? = null,
-    /** Si la función solo está en la TV o en el móvil; `null` = en los dos. */
-    val only: Device? = null,
 )
-
-enum class Device { TV, MOBILE }

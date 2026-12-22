@@ -7,6 +7,7 @@ concurrency: {group: e2e-tmp, cancel-in-progress: true}
 jobs:
   apk:
     runs-on: ubuntu-latest
+    strategy: {matrix: {v: [normal, estricto, captura]}}
     env:
       LUMEN_DEFAULT_PLAYLIST_NAME: Demo
       LUMEN_DEFAULT_XTREAM_SERVER: http://10.0.2.2:8099
@@ -18,10 +19,13 @@ jobs:
         with: {distribution: temurin, java-version: "17"}
       - uses: gradle/actions/setup-gradle@v4
       # Con la regla de instalación nueva activa, como en la release.
-      - run: sed -i 's/if (BuildConfig.DEBUG) return null/if (false) return null/' app/src/main/java/app/lumentv/data/novelty/NoveltyRepository.kt && git diff --stat
-      - run: ./gradlew --no-daemon testTvDebugUnitTest assembleTvDebug assembleMobileDebug
+      - if: matrix.v == 'estricto'
+        run: sed -i 's/if (BuildConfig.DEBUG) return null/if (false) return null/' app/src/main/java/app/lumentv/data/novelty/NoveltyRepository.kt && git diff --stat
+      - if: matrix.v == 'captura'
+        run: sed -i 's/^    var ownWasUp = false/    emit(VpnState.External("tun0")); return@flow\n    var ownWasUp = false/' app/src/main/java/app/lumentv/vpn/VisibleVpnState.kt && git diff
+      - run: ./gradlew --no-daemon assembleTvDebug assembleMobileDebug
       - uses: actions/upload-artifact@v4
-        with: {name: e2e-apks, path: "app/build/outputs/apk/*/debug/*.apk"}
+        with: {name: "apks-${{ matrix.v }}", path: "app/build/outputs/apk/*/debug/*.apk"}
   emu:
     needs: apk
     runs-on: ubuntu-latest
@@ -30,12 +34,18 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {name: tv, api: 30, target: android-tv, arch: x86, profile: tv_1080p}
-          - {name: mobile, api: 34, target: google_apis, arch: x86_64, profile: pixel_6}
+          - {name: tv, part: "run.py AB", api: 30, target: android-tv, arch: x86, profile: tv_1080p}
+          - {name: tv, part: "run.py C", api: 30, target: android-tv, arch: x86, profile: tv_1080p}
+          - {name: tv, part: "run.py D", api: 30, target: android-tv, arch: x86, profile: tv_1080p}
+          - {name: tv, part: "capture.py", api: 30, target: android-tv, arch: x86, profile: tv_1080p}
+          - {name: mobile, part: "run.py AB", api: 34, target: google_apis, arch: x86_64, profile: pixel_6}
+          - {name: mobile, part: "run.py C", api: 34, target: google_apis, arch: x86_64, profile: pixel_6}
+          - {name: mobile, part: "run.py D", api: 34, target: google_apis, arch: x86_64, profile: pixel_6}
+          - {name: mobile, part: "capture.py", api: 34, target: google_apis, arch: x86_64, profile: pixel_6}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: {name: e2e-apks, path: apks}
+        with: {pattern: apks-*, path: .}
       - run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
@@ -51,7 +61,7 @@ jobs:
           ram-size: 3072M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: false
-          script: python3 -u tools/e2e-tmp/run.py ${{ matrix.name }}
+          script: python3 -u tools/e2e-tmp/e.py ${{ matrix.name }} ${{ matrix.part }}
       - if: always()
         run: |
           sleep 1; mkdir -p shots; cd shots
