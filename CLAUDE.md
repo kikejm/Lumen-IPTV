@@ -55,6 +55,7 @@ export JAVA_HOME="$LOCALAPPDATA/Programs/jdk-17.0.20.1+1"; export PATH="$JAVA_HO
 - Sube `lumen.versionCode` (+1) y `lumen.versionName` en `gradle.properties`, crea tag `vX.Y.Z` y push: el workflow `.github/workflows/release.yml` compila y firma los dos sabores y publica una sola Release con `lumen-X.Y.Z.apk` + `update.json` (TV) y `lumen-mobile-X.Y.Z.apk` + `update-mobile.json` (móvil). Cada versión sale para los dos a la vez: comparten `versionCode`.
 - `update.json` y el nombre `lumen-X.Y.Z.apk` no se cambian, y el APK de la TV se sube antes que el del móvil: las TV con la 1.0.10 o anterior buscan `update.json` y se bajan el primer `.apk` de la Release.
 - Lanzar `release.yml` a mano (*Run workflow*) compila y firma los dos APK y los deja como artefacto, **sin publicar nada**: sirve para probar una versión antes de etiquetarla.
+- Para anunciar una función al abrir la app, añade un bloque a `data/novelty/Novelties.kt` con la fecha de la Release. Kike aprueba los textos y las capturas.
 - **Nunca cambies el keystore** (`keystore/lumen-release.jks`): Android rechaza actualizaciones con otra firma.
 
 ## Verificación antes de dar algo por terminado

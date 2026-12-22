@@ -50,6 +50,8 @@ data class AppSettings(
     /** Versión nueva encontrada y aún sin instalar (JSON de `UpdateInfo`), o vacío. */
     val pendingUpdate: String = "",
     val liveQuality: QualityFilter = QualityFilter.ALL,
+    /** Identificador de la última novedad vista (ventana de novedades), o vacío. */
+    val lastSeenNovelty: String = "",
 ) {
     val hasParentalPin: Boolean get() = parentalPinHash.isNotEmpty()
 
@@ -101,6 +103,7 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
     suspend fun setLastUpdateCheck(v: Long) = update { it[K.lastUpdateCheck] = v }
     suspend fun setPendingUpdate(v: String) = update { it[K.pendingUpdate] = v }
     suspend fun setLiveQuality(v: QualityFilter) = update { it[K.liveQuality] = v.name }
+    suspend fun setLastSeenNovelty(id: String) = update { it[K.lastSeenNovelty] = id }
 
     private fun Preferences.toSettings() = AppSettings(
         use24h = this[K.use24h] ?: true,
@@ -126,6 +129,7 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         lastUpdateCheck = this[K.lastUpdateCheck] ?: 0,
         pendingUpdate = this[K.pendingUpdate] ?: "",
         liveQuality = enumOr(this[K.liveQuality], QualityFilter.ALL),
+        lastSeenNovelty = this[K.lastSeenNovelty] ?: "",
     )
 
     private inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =
@@ -155,5 +159,6 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         val lastUpdateCheck = longPreferencesKey("last_update_check")
         val pendingUpdate = stringPreferencesKey("pending_update")
         val liveQuality = stringPreferencesKey("live_quality")
+        val lastSeenNovelty = stringPreferencesKey("last_seen_novelty")
     }
 }

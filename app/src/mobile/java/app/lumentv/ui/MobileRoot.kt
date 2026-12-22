@@ -78,6 +78,8 @@ import app.lumentv.ui.adaptive.isCompactHeight
 import app.lumentv.ui.adaptive.currentWidthClass
 import app.lumentv.ui.components.IconCircleButton
 import app.lumentv.ui.components.LText
+import app.lumentv.ui.components.NoveltyHost
+import app.lumentv.ui.components.NoveltyWindow
 import app.lumentv.ui.components.TapSurface
 import app.lumentv.ui.components.VpnPill
 import app.lumentv.ui.navigation.LocalGraph
@@ -267,6 +269,10 @@ private fun MobileNavHost(startOnboarding: Boolean) {
             }
             if (showBottomBar) BottomBar(route, nav)
         }
+    }
+
+    NoveltyHost(nav, onHome = route == Routes.HOME && playlists?.isNotEmpty() == true && mini.player == null) { novelty, onClose ->
+        NoveltyWindow(novelty, onClose)
     }
 }
 

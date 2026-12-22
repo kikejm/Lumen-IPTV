@@ -44,6 +44,7 @@ Los paquetes Kotlin son los mismos en los tres; lo de abajo cuelga de `app/src/<
 - `data/m3u`, `data/epg` — parsers en streaming de M3U y XMLTV (con gzip), y `EpgRepository` (sync XMLTV + fallback `get_short_epg` cacheado en memoria).
 - `data/playlist` — `PlaylistRepository`: alta/edición/borrado de listas, lista activa, credenciales.
 - `data/catalog` — `CatalogRepository`: sincronización del catálogo y consultas/búsqueda para la UI.
+- `data/novelty` — ventana de novedades: `Novelties` (el único archivo que se toca para anunciar algo), `NoveltyRepository` (cuál toca: solo la más reciente, si no se ha visto y la app ya estaba instalada antes de su fecha; la última vista se guarda en Ajustes, en el dispositivo). `ui/components/NoveltyHost` decide cuándo sale (en Inicio, sin reproducción ni otra ventana encima) y cada UI dibuja su `NoveltyWindow`.
 - `data/library` — favoritos, historial y posiciones de reanudación.
 - `player/` — `PlayerFactory` (ExoPlayer configurado según Ajustes: búfer, User-Agent, decoder fallback), `StreamResolver` (entidad → `PlayItem` con URL), `StreamFaults` (¿el fallo es del canal?, ¿se está viendo?) y `PlaybackSession` (cola compartida para zapping y auto-siguiente episodio).
 - `vpn/` — `ProtonConfigParser` (valida `.conf`, deduce servidor/país, aplica ámbito), `VpnServerRepository` (catálogo cifrado, importación desde assets/URL/móvil) y `VpnManager` (estado, conexión, estadísticas, IP pública; `visibleVpnState` lo combina con la VPN de otra app).
