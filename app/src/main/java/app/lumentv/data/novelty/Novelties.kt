@@ -1,5 +1,7 @@
 package app.lumentv.data.novelty
 
+import app.lumentv.R
+import app.lumentv.ui.navigation.Routes
 import java.time.LocalDate
 
 /**
@@ -26,7 +28,43 @@ import java.time.LocalDate
  * Las imágenes van en `res/drawable-nodpi`. Solo se enseña la novedad más reciente; las anteriores
  * pueden quedarse aquí o borrarse.
  */
-val Novelties: List<Novelty> = listOf()
+val Novelties: List<Novelty> = listOf(
+    // 1.0.14
+    Novelty(
+        id = "1.0.14",
+        date = LocalDate.of(2026, 12, 22),
+        steps = listOf(
+            NoveltyStep(
+                title = "Tu VPN, siempre a la vista",
+                text = "Si usas otra app de VPN, como Proton VPN, arriba verás que está activa. Tócalo para ver en qué país.",
+                tvText = "Si usas otra app de VPN, como Proton VPN, arriba verás que está activa y en qué país.",
+                tvImage = R.drawable.novelty_1014_vpn_tv,
+                mobileImage = R.drawable.novelty_1014_vpn_mobile,
+            ),
+            NoveltyStep(
+                title = "Favoritos en su categoría",
+                text = "Abre un favorito desde Inicio y, al volver atrás, estarás en TV en directo, en la categoría de ese canal.",
+                tvImage = R.drawable.novelty_1014_favorites_tv,
+                mobileImage = R.drawable.novelty_1014_favorites_mobile,
+            ),
+            NoveltyStep(
+                title = "Historial sin canales caídos",
+                text = "Ahora solo guarda los canales que has llegado a ver.",
+                tvImage = R.drawable.novelty_1014_history_tv,
+                mobileImage = R.drawable.novelty_1014_history_mobile,
+            ),
+            NoveltyStep(
+                title = "Multipantalla a pantalla completa",
+                text = "Toca dos veces un canal y se abre a pantalla completa.",
+                tvText = "En la app del móvil, toca dos veces un canal y se abre a pantalla completa.",
+                tvImage = R.drawable.novelty_1014_multiview_tv,
+                mobileImage = R.drawable.novelty_1014_multiview_mobile,
+            ),
+        ),
+        actionLabel = "Ver TV en directo",
+        destination = Routes.LIVE,
+    ),
+)
 
 /** Una novedad: uno o varios pasos y la pantalla a la que lleva el último. */
 data class Novelty(

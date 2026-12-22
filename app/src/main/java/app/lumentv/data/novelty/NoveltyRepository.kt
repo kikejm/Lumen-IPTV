@@ -12,7 +12,7 @@ class NoveltyRepository(private val context: Context, private val settings: Sett
 
     /** La novedad por enseñar, o `null` si no hay ninguna nueva para este usuario. */
     suspend fun pending(): Novelty? = pendingNovelty(
-        all = Novelties + listOfNotNull(DemoNovelty),
+        all = Novelties,
         lastSeenId = settings.load().lastSeenNovelty,
         installedOn = installedOn(),
         today = LocalDate.now(),
