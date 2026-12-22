@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -49,6 +50,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -75,11 +77,13 @@ import app.lumentv.ui.components.FilterChip
 import app.lumentv.ui.components.Gap
 import app.lumentv.ui.components.IconCircleButton
 import app.lumentv.ui.components.LText
+import app.lumentv.ui.components.ListScrollbar
 import app.lumentv.ui.components.LoadingSpinner
 import app.lumentv.ui.components.OptionsSheet
 import app.lumentv.ui.components.PinSheet
 import app.lumentv.ui.components.ProgressLine
 import app.lumentv.ui.components.ReconnectPill
+import app.lumentv.ui.components.RecordSeenChannel
 import app.lumentv.ui.components.SheetOption
 import app.lumentv.ui.components.TapSurface
 import app.lumentv.ui.components.TopBar
@@ -92,6 +96,7 @@ import app.lumentv.ui.playChannels
 import app.lumentv.ui.theme.Lumen
 import app.lumentv.ui.theme.LumenDimens
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -119,13 +124,20 @@ fun LiveScreen(nav: Navigator, insets: PaddingValues) {
     var showChannels by showChannelsState
     // Al volver de pantalla completa llega su reproductor con el canal que sonaba (quizá tras hacer
     // zapping): se previsualiza ese canal ya, antes de leer el estado, para no recargarlo. Si la lista
-    // a la vista no lo contiene, se abre su categoría.
-    val returned = remember {
-        graph.players.takeHandOff()?.also {
-            graph.playback.current?.channel?.let { vm.returnTo(it, playing = true) }
+    // a la vista no lo contiene (o se abrió desde Inicio), se abre su categoría. Tras salir con un error no
+    // llega reproductor, pero se va igualmente a su categoría.
+    val (returned, returnedId) = remember {
+        val back = graph.playback.takeReturnFocus(Routes.LIVE)
+        val handedOver = graph.players.takeHandOff()
+        val ch = graph.playback.current?.channel?.takeIf { handedOver != null || it.streamId == back?.itemId }
+        if (ch != null) {
+            vm.returnTo(ch, playing = handedOver != null)
             showChannelsState.value = true
         }
+        handedOver to ch?.streamId
     }
+    // Canal que la lista debe dejar a la vista en cuanto llegue la de su categoría.
+    var revealId by remember { mutableStateOf(returnedId) }
     val playlist by vm.playlist.collectAsState()
     val categories by vm.categories.collectAsState()
     val selected by vm.selectedCategory.collectAsState()
@@ -167,6 +179,10 @@ fun LiveScreen(nav: Navigator, insets: PaddingValues) {
         player.seekToDefaultPosition()
         player.prepare()
         player.playWhenReady = true
+    }
+    // Al historial va el canal que se ve de verdad. Si no llega a verse y estaba de una vez anterior, se quita.
+    RecordSeenChannel(player, preview, playlist, reconnect) { ch ->
+        playlist?.let { p -> graph.appScope.launch { graph.library.removeHistory(p.id, ContentKind.LIVE, ch.streamId) } }
     }
     LaunchedEffect(preview, playlist, armed) {
         val p = playlist ?: return@LaunchedEffect
@@ -212,6 +228,7 @@ fun LiveScreen(nav: Navigator, insets: PaddingValues) {
         if (index >= 0) watch(channels, index) else watch(listOf(ch), 0)
     }
     fun open(id: String) {
+        revealId = null
         vm.selectedCategory.value = id
         showChannels = true
     }
@@ -265,6 +282,8 @@ fun LiveScreen(nav: Navigator, insets: PaddingValues) {
                 else -> "Actualiza la lista desde Inicio si acabas de añadirla."
             },
             resetKey = selected to quality,
+            revealId = revealId.takeIf { page.categoryId == selected },
+            onRevealed = { revealId = null },
             onTap = ::tapChannel,
             onMenu = { channelMenu = it },
             showNumbers = showNumbers,
@@ -507,9 +526,24 @@ private fun ProgramPanel(channel: ChannelEntity?, programs: List<Program>, fmt: 
     }
 }
 
+/** Lista de categorías que arranca en la elegida (p. ej. la del canal con el que se vuelve del reproductor). */
+@Composable
+private fun rememberCategoryListState(categories: List<CategoryItem>, selected: String, headers: Int = 0): LazyListState {
+    val state = rememberLazyListState()
+    LaunchedEffect(categories.isNotEmpty()) {
+        val index = categories.indexOfFirst { it.id == selected } + headers
+        if (index <= headers) return@LaunchedEffect
+        val rows = snapshotFlow { state.layoutInfo.visibleItemsInfo }.first { it.isNotEmpty() }
+        val untouched = state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset == 0
+        if (untouched && rows.none { it.index == index }) state.scrollToItem(index)
+    }
+    return state
+}
+
 @Composable
 private fun CategoryChips(categories: List<CategoryItem>, selected: String, onSelect: (CategoryItem) -> Unit, onMenu: (CategoryItem) -> Unit) {
     LazyRow(
+        state = rememberCategoryListState(categories, selected),
         contentPadding = PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.padding(bottom = 8.dp),
@@ -539,7 +573,7 @@ private fun CategoryChip(cat: CategoryItem, selected: Boolean, onClick: () -> Un
 @Composable
 private fun CategoryList(categories: List<CategoryItem>, selected: String, onSelect: (CategoryItem) -> Unit, onMenu: (CategoryItem) -> Unit, modifier: Modifier) {
     val c = Lumen.colors
-    LazyColumn(modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 8.dp)) {
+    LazyColumn(modifier.fillMaxWidth(), state = rememberCategoryListState(categories, selected, headers = 1), contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 8.dp)) {
         item { LText("CATEGORÍAS", style = Lumen.type.caption, color = c.textSecondary, modifier = Modifier.padding(start = 8.dp, top = 4.dp, bottom = 6.dp)) }
         items(categories, key = { it.id }) { cat ->
             val on = cat.id == selected
@@ -580,7 +614,7 @@ private fun CategoryList(categories: List<CategoryItem>, selected: String, onSel
 @Composable
 private fun CategoryColumn(categories: List<CategoryItem>, selected: String, onSelect: (CategoryItem) -> Unit, onMenu: (CategoryItem) -> Unit, modifier: Modifier) {
     val c = Lumen.colors
-    LazyColumn(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    LazyColumn(modifier, state = rememberCategoryListState(categories, selected, headers = 1), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         item { LText("CATEGORÍAS", style = Lumen.type.caption, color = c.textSecondary, modifier = Modifier.padding(start = 12.dp, bottom = 6.dp)) }
         items(categories, key = { it.id }) { cat ->
             val on = cat.id == selected
@@ -616,6 +650,9 @@ private fun ChannelList(
     emptyTitle: String,
     emptyMessage: String,
     resetKey: Any,
+    /** Canal que debe quedar a la vista (el que sonaba, al volver del reproductor); después se llama a [onRevealed]. */
+    revealId: String?,
+    onRevealed: () -> Unit,
     onTap: (List<ChannelEntity>, Int) -> Unit,
     onMenu: (ChannelEntity) -> Unit,
     showNumbers: Boolean,
@@ -629,25 +666,35 @@ private fun ChannelList(
     // Solo al cambiar de categoría o calidad: al volver a la pantalla (del reproductor o de otra
     // pestaña) la lista se queda donde estaba.
     var lastKey by rememberSaveable { mutableStateOf(resetKey.toString()) }
-    LaunchedEffect(resetKey) {
+    LaunchedEffect(resetKey, revealId, channels) {
         if (resetKey.toString() != lastKey) {
             lastKey = resetKey.toString()
             listState.scrollToItem(0)
         }
+        val index = if (revealId == null) -1 else channels.indexOfFirst { it.streamId == revealId }
+        if (index < 0) return@LaunchedEffect
+        // Si ya se ve, la lista no se mueve.
+        val rows = snapshotFlow { listState.layoutInfo.visibleItemsInfo }.first { it.isNotEmpty() }
+        if (rows.none { it.key == revealId }) listState.scrollToItem((index - 2).coerceAtLeast(0))
+        onRevealed()
     }
-    LazyColumn(modifier.fillMaxWidth(), state = listState, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
-        itemsIndexed(channels, key = { _, ch -> ch.streamId }) { index, ch ->
-            ChannelRow(
-                channel = ch,
-                playlist = playlist,
-                isFavorite = ch.streamId in favorites,
-                isPreviewing = ch.streamId == previewId,
-                fmt = fmt,
-                showNumber = showNumbers,
-                onClick = { onTap(channels, index) },
-                onMenu = { onMenu(ch) },
-            )
+    Box(modifier.fillMaxWidth()) {
+        LazyColumn(Modifier.fillMaxWidth(), state = listState, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
+            itemsIndexed(channels, key = { _, ch -> ch.streamId }) { index, ch ->
+                ChannelRow(
+                    channel = ch,
+                    playlist = playlist,
+                    isFavorite = ch.streamId in favorites,
+                    isPreviewing = ch.streamId == previewId,
+                    fmt = fmt,
+                    showNumber = showNumbers,
+                    onClick = { onTap(channels, index) },
+                    onMenu = { onMenu(ch) },
+                )
+            }
         }
+        // En qué parte de la categoría se está. Cabe en el margen de la lista, sin quitar sitio a las filas.
+        ListScrollbar(listState, Modifier.align(Alignment.CenterEnd).padding(vertical = 4.dp, horizontal = 2.dp), width = 3.dp)
     }
 }
 

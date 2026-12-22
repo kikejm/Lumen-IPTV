@@ -393,6 +393,7 @@ private fun VpnSection(nav: Navigator) {
         is VpnState.Connected -> st.server.name to c.success
         is VpnState.Connecting -> "Conectando…" to c.warning
         is VpnState.Failed -> "Error" to c.danger
+        is VpnState.External -> "De otra app" to c.success
         VpnState.Disconnected -> "Desconectada" to c.textSecondary
     }
     SettingRow(

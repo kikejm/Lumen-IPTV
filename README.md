@@ -14,7 +14,7 @@ Reproductor IPTV propio para **Amazon Fire TV / Fire TV Stick**, con diseño min
 | ⏪ **Catch-up** | Programas pasados de los canales con archivo, también desde la guía |
 | 🔲 **Multipantalla** | 6 disposiciones de 2 a 4 señales, audio en la que tenga el foco |
 | 🔎 **Búsqueda maestra** | En canales, películas y series a la vez |
-| 🛡️ **VPN integrada** | WireGuard con tus servidores de Proton VPN agrupados por país, conexión rápida, IP pública, tráfico, ámbito **"Solo Lumen"** o **"Todo el Fire TV"**, autoconectar al abrir y desconectar al salir |
+| 🛡️ **VPN integrada** | WireGuard con tus servidores de Proton VPN agrupados por país, conexión rápida, IP pública, tráfico, ámbito **"Solo Lumen"** o **"Todo el Fire TV"**, autoconectar al abrir y desconectar al salir. Si ya usas la app de Proton VPN, también muestra que está activa |
 | 🎛️ **Reproductor** | Pistas de audio y subtítulos, modo de imagen, búfer, formato TS/HLS, User-Agent, reproductor externo (VLC, MX, Kodi) |
 | 🔒 **Control parental** | PIN de 4 dígitos y bloqueo por categoría |
 | ⚡ **Test de velocidad** | Descarga y latencia (a través de la VPN si está activa) |
@@ -90,6 +90,8 @@ Proton no ofrece una API pública, así que Lumen usa los **ficheros WireGuard**
 
 - **Solo Lumen** (por defecto): solo el tráfico de Lumen va por la VPN. Netflix, Prime, YouTube… siguen sin VPN.
 - **Todo el Fire TV**: equivale a lo que hacías con la app de Proton.
+
+**Con la app de Proton VPN**: si la conectas antes de abrir IPTV, arriba sale «VPN» en verde con el país de tu IP pública. Android solo admite una VPN a la vez, así que mientras tanto IPTV no conecta la suya.
 
 Opciones en **Ajustes → VPN**: conectar al abrir Lumen, desconectar al salir.
 

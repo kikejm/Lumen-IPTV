@@ -356,12 +356,15 @@ private fun StatusCard(
         }
         is VpnState.Connecting -> c.warning to "Conectando…"
         is VpnState.Failed -> c.danger to "No se pudo conectar"
+        is VpnState.External -> c.success to "VPN activa"
         VpnState.Disconnected -> c.textSecondary to "Desconectada"
     }
     val detail = when (state) {
         is VpnState.Connected -> if (lastHandshakeMs == 0L && elapsed >= 15_000) "Revisa que la configuración siga activa en tu cuenta de Proton." else "Túnel WireGuard · ${formatDuration(elapsed)}"
         is VpnState.Connecting -> "Levantando el túnel WireGuard"
         is VpnState.Failed -> state.message
+        is VpnState.External -> "La ha conectado otra app (por ejemplo, Proton VPN) e IPTV ya sale por ella." +
+            if (hasServers) " Si conectas aquí, la sustituye." else ""
         VpnState.Disconnected -> if (hasServers) "El tráfico sale sin cifrar por tu conexión." else "Importa un servidor de Proton para empezar."
     }
     val server = (state as? VpnState.Connected)?.server ?: (state as? VpnState.Connecting)?.server ?: (state as? VpnState.Failed)?.server
@@ -416,7 +419,10 @@ private fun StatusCard(
         if (on) {
             PowerButton("Desconectar", color = c.danger, onClick = onToggle)
         } else if (hasServers) {
-            PillButton(if (state is VpnState.Failed) "Reintentar" else "Conexión rápida", onClick = onToggle, icon = Icons.Rounded.Bolt, primary = true, modifier = Modifier.fillMaxWidth())
+            val external = state is VpnState.External
+            PillButton(
+                when { state is VpnState.Failed -> "Reintentar"; external -> "Cambiar a la VPN de IPTV"; else -> "Conexión rápida" },
+                onClick = onToggle, icon = Icons.Rounded.Bolt, primary = !external, modifier = Modifier.fillMaxWidth())
         }
     }
 }

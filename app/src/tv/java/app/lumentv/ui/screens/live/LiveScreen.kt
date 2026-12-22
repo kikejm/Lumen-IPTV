@@ -87,12 +87,14 @@ import app.lumentv.ui.components.FocusSurface
 import app.lumentv.ui.components.Gap
 import app.lumentv.ui.components.KeyHints
 import app.lumentv.ui.components.LText
+import app.lumentv.ui.components.ListScrollbar
 import app.lumentv.ui.components.LoadingSpinner
 import app.lumentv.ui.components.MenuOption
 import app.lumentv.ui.components.OptionsDialog
 import app.lumentv.ui.components.PinDialog
 import app.lumentv.ui.components.ProgressLine
 import app.lumentv.ui.components.ReconnectPill
+import app.lumentv.ui.components.RecordSeenChannel
 import app.lumentv.ui.components.rememberStreamReconnect
 import app.lumentv.ui.components.TopBar
 import app.lumentv.ui.components.VideoSurface
@@ -259,6 +261,16 @@ fun LiveScreen(nav: Navigator) {
         scope.launch { graph.library.removeHistory(p.id, ContentKind.LIVE, ch.streamId) }
     }
 
+    // Al historial va el canal que se ve de verdad. Si no llega a verse y estaba de una vez anterior, se quita.
+    var channelsFocused by remember { mutableStateOf(false) }
+    RecordSeenChannel(player, preview, playlist, previewReconnect) { ch ->
+        if (selected == CAT_RECENT && channelsFocused && focused?.streamId == ch.streamId) {
+            removeFromHistory(ch) // su fila tiene el foco: pasa a la vecina
+        } else {
+            playlist?.let { p -> graph.appScope.launch { graph.library.removeHistory(p.id, ContentKind.LIVE, ch.streamId) } }
+        }
+    }
+
     fun select(cat: CategoryItem) {
         if (vm.isCategoryLocked(cat.id)) {
             pinFor = cat
@@ -316,7 +328,7 @@ fun LiveScreen(nav: Navigator) {
                         )
                     }
                     Box(
-                        Modifier.weight(1f).fillMaxWidth().onPreviewKeyEvent { e ->
+                        Modifier.weight(1f).fillMaxWidth().onFocusChanged { channelsFocused = it.hasFocus }.onPreviewKeyEvent { e ->
                             when {
                                 e.type != KeyEventType.KeyDown -> false
                                 e.key == Key.DirectionLeft -> { showCategories = true; true }
@@ -360,7 +372,14 @@ fun LiveScreen(nav: Navigator) {
                             // ▶ desde las categorías vuelve al último canal enfocado; con categoría nueva, al primero.
                             val focusTarget = focused?.streamId?.takeIf { id -> !focusFirstChannel && channels.any { it.streamId == id } }
                                 ?: channels.first().streamId
-                            LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(4.dp), contentPadding = PaddingValues(6.dp)) {
+                            // En qué parte de la categoría se está.
+                            ListScrollbar(listState, Modifier.align(Alignment.CenterEnd).padding(vertical = 6.dp))
+                            LazyColumn(
+                                Modifier.padding(end = 8.dp),
+                                state = listState,
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                contentPadding = PaddingValues(6.dp),
+                            ) {
                                 itemsIndexed(channels, key = { _, ch -> ch.streamId }) { index, ch ->
                                     ChannelRow(
                                         modifier = if (ch.streamId == focusTarget) Modifier.focusRequester(channelFocus) else Modifier,

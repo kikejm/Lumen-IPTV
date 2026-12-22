@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.tv.material3.Icon
@@ -106,6 +107,7 @@ fun VpnScreen(nav: Navigator) {
     var serverMenu by remember { mutableStateOf<VpnServerEntity?>(null) }
     var confirmDelete by remember { mutableStateOf<VpnServerEntity?>(null) }
     var showUrlImport by remember { mutableStateOf(false) }
+    var confirmReplace by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     val powerFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { delay(150); runCatching { powerFocus.requestFocus() } }
@@ -115,6 +117,10 @@ fun VpnScreen(nav: Navigator) {
         a.ensureVpnPermission { granted ->
             if (granted) scope.launch { graph.vpn.connect(server) } else message = "Sin el permiso de Android no se puede activar la VPN."
         }
+    }
+
+    fun quickConnect() {
+        activity?.ensureVpnPermission { ok -> if (ok) scope.launch { graph.vpn.quickConnect() } }
     }
 
     Column(
@@ -135,10 +141,14 @@ fun VpnScreen(nav: Navigator) {
                     appOnly = settings.vpnAppOnly,
                     hasServers = servers.isNotEmpty(),
                     onToggle = {
-                        if (state is VpnState.Connected || state is VpnState.Connecting) scope.launch { graph.vpn.disconnect() }
-                        else activity?.ensureVpnPermission { ok -> if (ok) scope.launch { graph.vpn.quickConnect() } }
+                        when (state) {
+                            is VpnState.Connected, is VpnState.Connecting -> scope.launch { graph.vpn.disconnect() }
+                            // El foco entra en este botón: un OK sin querer no debe cortar la VPN de otra app.
+                            is VpnState.External -> { if (servers.isNotEmpty()) confirmReplace = true }
+                            else -> quickConnect()
+                        }
                     },
-                    onQuick = { activity?.ensureVpnPermission { ok -> if (ok) scope.launch { graph.vpn.quickConnect() } } },
+                    onQuick = ::quickConnect,
                     powerFocus = powerFocus,
                     onScope = { appOnly ->
                         scope.launch {
@@ -237,6 +247,10 @@ fun VpnScreen(nav: Navigator) {
             onConfirm = { scope.launch { if (connectedServer?.id == s.id) graph.vpn.disconnect(); graph.vpnServers.delete(s.id) } },
             onDismiss = { confirmDelete = null })
     }
+    if (confirmReplace) {
+        ConfirmDialog("¿Cambiar de VPN?", "Se desconectará la VPN que ha puesto la otra app y se conectará la de IPTV.", "Cambiar",
+            onConfirm = ::quickConnect, onDismiss = { confirmReplace = false })
+    }
     if (showUrlImport) {
         UrlImportDialog(onDismiss = { showUrlImport = false }) { url ->
             scope.launch {
@@ -273,6 +287,7 @@ private fun StatusPanel(
         }
         is VpnState.Connecting -> c.warning to "Conectando…"
         is VpnState.Failed -> c.danger to "Error"
+        is VpnState.External -> c.success to "VPN activa"
         VpnState.Disconnected -> c.textSecondary to "Desconectado"
     }
     var elapsed by remember { mutableLongStateOf(0L) }
@@ -288,6 +303,12 @@ private fun StatusPanel(
             LText(
                 if (lastHandshakeMs == 0L && waitingMs >= 15_000) "Revisa que la configuración siga activa en tu cuenta Proton" else formatDuration(elapsed),
                 style = Lumen.type.callout, color = c.textSecondary, maxLines = 2,
+            )
+        }
+        if (state is VpnState.External) {
+            LText(
+                "La ha conectado otra app (por ejemplo, Proton VPN) e IPTV ya sale por ella.",
+                style = Lumen.type.callout.copy(textAlign = TextAlign.Center), color = c.textSecondary, maxLines = 3,
             )
         }
         FocusSurface(
@@ -314,10 +335,12 @@ private fun StatusPanel(
         }
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(c.surfaceElevated).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             InfoRow("IP pública", ipText)
-            InfoRow("Protocolo", "WireGuard")
-            InfoRow("Tráfico", "↓ ${formatBytes(rx)}  ↑ ${formatBytes(tx)}")
+            if (state !is VpnState.External) {
+                InfoRow("Protocolo", "WireGuard")
+                InfoRow("Tráfico", "↓ ${formatBytes(rx)}  ↑ ${formatBytes(tx)}")
+            }
         }
-        if (hasServers && state !is VpnState.Connected) {
+        if (hasServers && state !is VpnState.Connected && state !is VpnState.External) {
             PillButton("Conexión rápida", onClick = onQuick, icon = Icons.Rounded.Bolt, primary = true)
         }
         LText("ÁMBITO DEL TÚNEL", style = Lumen.type.caption, color = c.textSecondary)

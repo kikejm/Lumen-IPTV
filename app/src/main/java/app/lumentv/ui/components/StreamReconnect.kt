@@ -45,6 +45,10 @@ class StreamReconnect internal constructor(
     var failed by mutableStateOf(false)
         private set
 
+    /** Último error; `null` si el stream se quedó cargando o terminó sin darlo. Dice por qué [failed]. */
+    var error: PlaybackException? = null
+        private set
+
     private var job: Job? = null
 
     fun reset() {
@@ -52,6 +56,7 @@ class StreamReconnect internal constructor(
         job = null
         attempt = 0
         failed = false
+        error = null
     }
 
     fun retryNow() {
@@ -59,8 +64,9 @@ class StreamReconnect internal constructor(
         reload()
     }
 
-    internal fun onFailure() {
+    internal fun onFailure(e: PlaybackException?) {
         if (!isActive() || failed || job?.isActive == true) return
+        error = e
         if (attempt >= STREAM_MAX_RETRIES) {
             player.stop()
             failed = true
@@ -94,10 +100,10 @@ fun rememberStreamReconnect(player: Player, isActive: () -> Boolean = { true }, 
                 buffering = state == Player.STATE_BUFFERING
                 when (state) {
                     Player.STATE_READY -> reconnect.onPlaying()
-                    Player.STATE_ENDED -> reconnect.onFailure() // un directo que termina es un corte de emisión
+                    Player.STATE_ENDED -> reconnect.onFailure(null) // un directo que termina es un corte de emisión
                 }
             }
-            override fun onPlayerError(error: PlaybackException) = reconnect.onFailure()
+            override fun onPlayerError(error: PlaybackException) = reconnect.onFailure(error)
         }
         player.addListener(listener)
         onDispose { player.removeListener(listener) }
@@ -106,7 +112,7 @@ fun rememberStreamReconnect(player: Player, isActive: () -> Boolean = { true }, 
     LaunchedEffect(buffering, reconnect.attempt, isActive()) {
         if (buffering) {
             delay(STREAM_STALL_TIMEOUT_MS)
-            reconnect.onFailure()
+            reconnect.onFailure(null)
         }
     }
     return reconnect

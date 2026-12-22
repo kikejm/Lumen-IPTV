@@ -73,11 +73,14 @@ fun VpnPill(onClick: () -> Unit, modifier: Modifier = Modifier, showServer: Bool
     val graph = LocalGraph.current
     val state by graph.vpn.state.collectAsState()
     val stats by graph.vpn.stats.collectAsState()
+    val ip by graph.vpn.publicIp.collectAsState()
     val c = Lumen.colors
     val (dot, label) = when (val s = state) {
         is VpnState.Connected -> (if ((stats?.lastHandshakeMs ?: 0) > 0) c.success else c.warning) to (if (showServer) "VPN · ${s.server.name}" else "VPN")
         is VpnState.Connecting -> c.warning to (if (showServer) "Conectando…" else "VPN")
         is VpnState.Failed -> c.danger to "VPN · error"
+        // La de otra app (Proton VPN): el país sale de la IP pública.
+        is VpnState.External -> c.success to (ip?.countryLabel?.takeIf { showServer }?.let { "VPN · $it" } ?: "VPN")
         VpnState.Disconnected -> c.textTertiary to "VPN"
     }
     // 40 dp a la vista, pero 48 dp de zona táctil (DESIGN-MOBILE.md).

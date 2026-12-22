@@ -98,12 +98,15 @@ fun VpnPill(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val graph = LocalGraph.current
     val state by graph.vpn.state.collectAsState()
     val stats by graph.vpn.stats.collectAsState()
+    val ip by graph.vpn.publicIp.collectAsState()
     val c = Lumen.colors
     val (dot, label) = when (val s = state) {
         // Naranja hasta el primer handshake: el túnel existe pero el servidor aún no ha respondido.
         is VpnState.Connected -> (if ((stats?.lastHandshakeMs ?: 0) > 0) c.success else c.warning) to "VPN · ${s.server.name}"
         is VpnState.Connecting -> c.warning to "Conectando…"
         is VpnState.Failed -> c.danger to "VPN · error"
+        // La de otra app (Proton VPN): el país sale de la IP pública.
+        is VpnState.External -> c.success to (ip?.countryLabel?.let { "VPN · $it" } ?: "VPN activa")
         VpnState.Disconnected -> c.textTertiary to "VPN desactivada"
     }
     FocusSurface(onClick = onClick, modifier = modifier, radius = 50.dp, containerColor = c.surface, focusedScale = 1.05f) {

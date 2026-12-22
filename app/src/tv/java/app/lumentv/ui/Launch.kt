@@ -51,6 +51,17 @@ fun AppGraph.playChannels(context: Context, nav: Navigator, p: PlaylistEntity, c
     play(context, nav, channels.map { streams.live(p, it) }, index)
 
 /**
+ * Abre un canal a pantalla completa con TV en directo apilada debajo, como si se hubiera entrado desde su categoría:
+ * el zapping va por ella y Atrás vuelve a ella con el canal en la previsualización. Es lo que hacen
+ * «Sigue viendo» y los canales favoritos de Inicio.
+ */
+suspend fun AppGraph.playInLive(context: Context, nav: Navigator, p: PlaylistEntity, ch: ChannelEntity) {
+    val siblings = catalog.channelsIn(p.id, ch.categoryId)
+    nav.replaceRoot(Routes.LIVE)
+    playChannels(context, nav, p, siblings, siblings.indexOfFirst { it.streamId == ch.streamId }.coerceAtLeast(0))
+}
+
+/**
  * Reanuda una entrada del historial ("Sigue viendo"). Debajo del reproductor se apila su sección, como si se
  * hubiera entrado desde ella: Atrás vuelve a TV en directo (con la previsualización sonando), a Cine con la
  * película enfocada o a la ficha de la serie con el episodio enfocado (y de ahí a Series).
@@ -59,9 +70,7 @@ suspend fun AppGraph.resume(context: Context, nav: Navigator, p: PlaylistEntity,
     when (h.kind) {
         ContentKind.LIVE -> {
             val ch = catalog.channel(p.id, h.itemId) ?: return
-            val siblings = catalog.channelsIn(p.id, ch.categoryId)
-            nav.replaceRoot(Routes.LIVE)
-            playChannels(context, nav, p, siblings, siblings.indexOfFirst { it.streamId == ch.streamId }.coerceAtLeast(0))
+            playInLive(context, nav, p, ch)
         }
         ContentKind.VOD -> {
             val m = catalog.movie(p.id, h.itemId) ?: return

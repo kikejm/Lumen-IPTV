@@ -75,7 +75,7 @@ import app.lumentv.ui.components.rememberUpdateInstaller
 import app.lumentv.ui.navigation.LocalGraph
 import app.lumentv.ui.navigation.Navigator
 import app.lumentv.ui.navigation.Routes
-import app.lumentv.ui.playChannels
+import app.lumentv.ui.playInLive
 import app.lumentv.ui.resume
 import app.lumentv.ui.theme.Lumen
 import app.lumentv.ui.theme.LumenDimens
@@ -125,7 +125,7 @@ fun HomeScreen(nav: Navigator, insets: PaddingValues) {
     }
 
     val c = Lumen.colors
-    val vpnOn = vpn is VpnState.Connected
+    val vpnOn = vpn is VpnState.Connected || vpn is VpnState.External
     val tiles = listOf(
         Tile("TV Directo", "$channelCount canales", Icons.Rounded.LiveTv, TileTint.live, Routes.LIVE),
         Tile("Cine", "$movieCount películas", Icons.Rounded.Movie, TileTint.movies, Routes.MOVIES),
@@ -175,7 +175,7 @@ fun HomeScreen(nav: Navigator, insets: PaddingValues) {
             Column {
                 SectionTitle("Mis favoritos")
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(rowChannels, key = { it.streamId }) { ch -> ChannelCard(ch.name, ch.logo) { playlist?.let { p -> graph.playChannels(context, nav, p, rowChannels, rowChannels.indexOf(ch)) } } }
+                    items(rowChannels, key = { it.streamId }) { ch -> ChannelCard(ch.name, ch.logo) { playlist?.let { p -> scope.launch { graph.playInLive(context, nav, p, ch) } } } }
                 }
             }
         } else if (recentLive.isNotEmpty()) {

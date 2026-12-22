@@ -10,6 +10,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
@@ -18,6 +19,8 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import app.lumentv.data.settings.SettingsRepository
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import okhttp3.OkHttpClient
 import java.util.Collections
 import java.util.WeakHashMap
@@ -44,6 +47,16 @@ class PlayerFactory(
 
     /** Los que estaban sonando (o iban a sonar) al pasar la app a segundo plano: se reanudan al volver. */
     private val pausedInBackground: MutableSet<ExoPlayer> = Collections.newSetFromMap(WeakHashMap())
+
+    private val seenUrls: MutableMap<ExoPlayer, MutableStateFlow<String?>> = WeakHashMap()
+
+    private fun seenFlow(player: ExoPlayer) = synchronized(seenUrls) { seenUrls.getOrPut(player) { MutableStateFlow(null) } }
+
+    /**
+     * URL del stream que [player] está mostrando de verdad ([isStreamSeen]); `null` mientras carga, si falla o si no
+     * da imagen. Un canal solo va al historial cuando aparece aquí. Lleva credenciales: no se loguea.
+     */
+    fun seenUrl(player: ExoPlayer): StateFlow<String?> = seenFlow(player)
 
     /** La app no se ve (y no está en imagen en imagen): ningún reproductor puede sonar. */
     var inBackground: Boolean = false
@@ -80,6 +93,7 @@ class PlayerFactory(
             .apply {
                 videoScalingMode = C.VIDEO_SCALING_MODE_SCALE_TO_FIT
                 addListener(BackgroundGuard(this))
+                addListener(SeenTracker(this, seenFlow(this)))
             }
             .also {
                 synchronized(allPlayers) { allPlayers += it }
@@ -123,6 +137,32 @@ class PlayerFactory(
             if (playWhenReady && inBackground) {
                 synchronized(pausedInBackground) { pausedInBackground += player }
                 player.playWhenReady = false
+            }
+        }
+    }
+
+    /** Mantiene [seenUrl]: vuelve a `null` al abrir otro stream (o el mismo otra vez) y se rellena cuando se ve. */
+    private class SeenTracker(private val player: ExoPlayer, private val seen: MutableStateFlow<String?>) : Player.Listener {
+        private var firstFrame = false
+
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            firstFrame = false
+            seen.value = null
+        }
+
+        override fun onRenderedFirstFrame() {
+            firstFrame = true
+            update()
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) = update()
+        override fun onTracksChanged(tracks: Tracks) = update()
+
+        private fun update() {
+            if (seen.value != null) return
+            val groups = player.currentTracks.groups
+            if (isStreamSeen(player.playbackState, firstFrame, groups.isNotEmpty(), groups.any { it.type == C.TRACK_TYPE_VIDEO })) {
+                seen.value = player.currentMediaItem?.localConfiguration?.uri?.toString()
             }
         }
     }

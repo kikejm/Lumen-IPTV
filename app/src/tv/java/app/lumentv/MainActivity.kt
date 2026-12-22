@@ -41,7 +41,8 @@ class MainActivity : ComponentActivity() {
     private fun autoConnectVpn() {
         lifecycleScope.launch {
             val s = graph.settings.load()
-            if (s.vpnAutoConnect && !graph.vpn.isConnected && graph.vpnServers.all().isNotEmpty()) {
+            // Con la VPN de otra app puesta (Proton VPN) no se conecta la propia: la cortaría.
+            if (s.vpnAutoConnect && !graph.vpn.isConnected && !graph.vpn.isExternalActive && graph.vpnServers.all().isNotEmpty()) {
                 ensureVpnPermission { ok -> if (ok) lifecycleScope.launch { graph.vpn.quickConnect() } }
             }
         }
