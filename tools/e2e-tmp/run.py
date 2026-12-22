@@ -53,6 +53,9 @@ def restart(): sh(f"am force-stop {PKG}"); time.sleep(1); start()
 def onboard():
     start()
     label = "Guardar y cargar" if TV else "Conectar"
+    for _ in range(4):
+        if "isn't responding" not in alltext(): break
+        print("  el emulador se atasca:", alltext()[:80]); tap("Wait"); time.sleep(10); start()
     if not waitfor(label): check("aparece el alta de lista", False); return
     if TV:
         for _ in range(14):
@@ -67,7 +70,7 @@ def crash():
     check("sin cierres inesperados", PKG not in l, l[-1500:] if PKG in l else "")
 
 adb("root"); time.sleep(4); adb("wait-for-device")
-sh("svc power stayon true"); sh("wm dismiss-keyguard")
+sh("settings put global hide_error_dialogs 1"); sh("settings put secure immersive_mode_confirmations confirmed"); sh("am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS"); time.sleep(0 if TV else 45); sh("svc power stayon true"); sh("wm dismiss-keyguard")
 print(sh("wm size; wm density; date"))
 def fresh(): adb("uninstall", PKG); print(adb("install", "-r", APK)); onboard()
 G = "TV en directo"

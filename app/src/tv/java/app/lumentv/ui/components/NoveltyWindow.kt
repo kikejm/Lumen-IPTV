@@ -96,7 +96,7 @@ fun NoveltyWindow(novelty: Novelty, onClose: (NoveltyClose) -> Unit) {
                     if (novelty.steps.size > 1) StepDots(index, novelty.steps.size)
                     Spacer(Modifier.weight(1f))
                     WindowButton("Más tarde", Color.Transparent, c.textSecondary, onClick = { onClose(NoveltyClose.LATER) }, style = Lumen.type.body)
-                    Spacer(Modifier.width(12.dp))
+                    Spacer(Modifier.width(16.dp)) // el anillo del foco sobresale 6 dp
                     WindowButton(
                         if (last) novelty.actionLabel else "Siguiente",
                         c.textPrimary,

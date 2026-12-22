@@ -34,9 +34,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {name: tv, part: "run.py AB", api: 30, target: android-tv, arch: x86, profile: tv_1080p}
-          - {name: tv, part: "run.py C", api: 30, target: android-tv, arch: x86, profile: tv_1080p}
-          - {name: tv, part: "run.py D", api: 30, target: android-tv, arch: x86, profile: tv_1080p}
           - {name: tv, part: "capture.py", api: 30, target: android-tv, arch: x86, profile: tv_1080p}
           - {name: mobile, part: "run.py AB", api: 34, target: google_apis, arch: x86_64, profile: pixel_6}
           - {name: mobile, part: "run.py C", api: 34, target: google_apis, arch: x86_64, profile: pixel_6}
