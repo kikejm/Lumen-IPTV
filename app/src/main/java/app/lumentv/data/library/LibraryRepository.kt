@@ -34,8 +34,8 @@ class LibraryRepository(private val db: LumenDatabase) {
     }
 
     /**
-     * Canal elegido en la previsualización de TV en directo o en multipantalla. Va al mismo historial de
-     * canales que el reproductor, así que «Historial» es el mismo en TV en directo y en multipantalla.
+     * Canal que se está viendo en la previsualización de TV en directo o en multipantalla (`RecordSeenChannel`).
+     * Va al mismo historial de canales que el reproductor, así que «Historial» es el mismo en todas partes.
      */
     suspend fun recordChannel(pid: Long, ch: ChannelEntity) =
         record(HistoryEntity(playlistId = pid, kind = ContentKind.LIVE, itemId = ch.streamId, title = ch.name, image = ch.logo))

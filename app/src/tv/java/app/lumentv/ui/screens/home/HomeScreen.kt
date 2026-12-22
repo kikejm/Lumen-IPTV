@@ -74,7 +74,7 @@ import app.lumentv.ui.navigation.LocalGraph
 import app.lumentv.ui.navigation.Navigator
 import app.lumentv.ui.navigation.Routes
 import app.lumentv.ui.onMenuKey
-import app.lumentv.ui.playChannels
+import app.lumentv.ui.playInLive
 import app.lumentv.ui.resume
 import app.lumentv.ui.theme.Lumen
 import app.lumentv.ui.theme.LumenDimens
@@ -183,7 +183,7 @@ fun HomeScreen(nav: Navigator) {
                     SectionTitle("Canales favoritos")
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)) {
                         items(rowChannels, key = { it.streamId }) { ch ->
-                            ChannelCard(ch) { graph.playChannels(context, nav, playlist!!, rowChannels, rowChannels.indexOf(ch)) }
+                            ChannelCard(ch) { scope.launch { playlist?.let { graph.playInLive(context, nav, it, ch) } } }
                         }
                     }
                 }

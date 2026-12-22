@@ -51,13 +51,23 @@ private fun AppGraph.warnMobileData(context: Context) {
 fun AppGraph.playChannels(context: Context, nav: Navigator, p: PlaylistEntity, channels: List<ChannelEntity>, index: Int) =
     play(context, nav, channels.map { streams.live(p, it) }, index)
 
+/**
+ * Abre un canal a pantalla completa con TV en directo apilada debajo, como si se hubiera entrado desde su categoría:
+ * el zapping va por ella y Atrás vuelve a ella con el canal en la previsualización. Es lo que hacen
+ * «Sigue viendo» y los canales favoritos de Inicio.
+ */
+suspend fun AppGraph.playInLive(context: Context, nav: Navigator, p: PlaylistEntity, ch: ChannelEntity) {
+    val siblings = catalog.channelsIn(p.id, ch.categoryId)
+    nav.replaceRoot(Routes.LIVE)
+    playChannels(context, nav, p, siblings, siblings.indexOfFirst { it.streamId == ch.streamId }.coerceAtLeast(0))
+}
+
 /** Reanuda una entrada del historial («Sigue viendo»). */
 suspend fun AppGraph.resume(context: Context, nav: Navigator, p: PlaylistEntity, h: HistoryEntity) {
     when (h.kind) {
         ContentKind.LIVE -> {
             val ch = catalog.channel(p.id, h.itemId) ?: return
-            val siblings = catalog.channelsIn(p.id, ch.categoryId)
-            playChannels(context, nav, p, siblings, siblings.indexOfFirst { it.streamId == ch.streamId }.coerceAtLeast(0))
+            playInLive(context, nav, p, ch)
         }
         ContentKind.VOD -> {
             val m = catalog.movie(p.id, h.itemId) ?: return

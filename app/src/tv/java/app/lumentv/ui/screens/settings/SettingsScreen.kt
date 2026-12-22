@@ -358,7 +358,7 @@ private fun SpeedSection() {
     val c = Lumen.colors
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         LText(
-            "Mide la descarga real de IPTV. " + if (vpn is app.lumentv.vpn.VpnState.Connected) "La VPN está activa: el resultado incluye el túnel." else "La VPN está desactivada.",
+            "Mide la descarga real de IPTV. " + if (vpn is app.lumentv.vpn.VpnState.Connected || vpn is app.lumentv.vpn.VpnState.External) "La VPN está activa: el resultado incluye el túnel." else "La VPN está desactivada.",
             style = Lumen.type.body, color = c.textSecondary,
         )
         LText(if (running) "%.1f Mbps".format(live) else result?.let { "%.1f Mbps".format(it.downloadMbps) } ?: "— Mbps", style = Lumen.type.largeTitle)

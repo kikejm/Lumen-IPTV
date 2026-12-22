@@ -111,6 +111,7 @@ import app.lumentv.data.epg.Program
 import app.lumentv.data.settings.ResizeMode
 import app.lumentv.player.PlayItem
 import app.lumentv.player.PlayerFactory
+import app.lumentv.player.isChannelFault
 import app.lumentv.ui.components.Artwork
 import app.lumentv.ui.components.IconCircleButton
 import app.lumentv.ui.components.LText
@@ -204,6 +205,9 @@ fun PlayerScreen(nav: Navigator, insets: PaddingValues) {
         }
     }
 
+    // Último canal que se ha llegado a ver aquí (y por tanto está en el historial).
+    var seenChannelId by remember { mutableStateOf<String?>(null) }
+
     // En el scope de la app: al salir del reproductor el de la pantalla ya está cancelado.
     fun saveHistory(it: PlayItem) {
         val known = playlist
@@ -211,6 +215,11 @@ fun PlayerScreen(nav: Navigator, insets: PaddingValues) {
         val pos = knownPosition
         val dur = knownDuration
         if (it.kind != ContentKind.LIVE && dur == 0L) return
+        // Un canal solo cuenta si se está viendo: el que no emite, no carga o no da imagen no va al historial.
+        if (it.kind == ContentKind.LIVE) {
+            if (graph.players.seenUrl(player).value != it.url) return
+            seenChannelId = it.itemId
+        }
         // Un catch-up se apunta como el canal (con su nombre), no con el título del programa.
         val catchupChannel = it.channel?.takeIf { _ -> it.kind == ContentKind.LIVE && it.subtitle.startsWith("Catch-up") }
         graph.appScope.launch {
@@ -266,6 +275,14 @@ fun PlayerScreen(nav: Navigator, insets: PaddingValues) {
         load(if (current.kind == ContentKind.LIVE) current else current.copy(startPositionMs = knownPosition))
     }
 
+    /** El canal no ha llegado a verse y el fallo es suyo: si estaba en el historial de una vez anterior, se quita. */
+    fun forgetIfUnavailable(e: PlaybackException?) {
+        val current = item?.takeIf { it.kind == ContentKind.LIVE && !it.subtitle.startsWith("Catch-up") } ?: return
+        val pid = playlist?.id ?: return
+        if (current.itemId == seenChannelId || !isChannelFault(e)) return
+        graph.appScope.launch { graph.library.removeHistory(pid, ContentKind.LIVE, current.itemId) }
+    }
+
     fun scheduleRetry(e: PlaybackException?) {
         item ?: return
         if (retryJob?.isActive == true) return
@@ -273,6 +290,7 @@ fun PlayerScreen(nav: Navigator, insets: PaddingValues) {
         item?.let { saveHistory(it) }
         if (retries >= MAX_RETRIES) {
             player.stop()
+            forgetIfUnavailable(e)
             error = e?.let(::humanError) ?: "No responde: lleva más de ${STALL_TIMEOUT_MS / 1000} s sin cargar."
             return
         }
@@ -359,6 +377,10 @@ fun PlayerScreen(nav: Navigator, insets: PaddingValues) {
         }
     }
 
+    // El canal ha empezado a verse: al historial.
+    val seenUrl by graph.players.seenUrl(player).collectAsState()
+    LaunchedEffect(seenUrl, item?.url) { item?.takeIf { it.kind == ContentKind.LIVE && it.url == seenUrl }?.let { saveHistory(it) } }
+
     LaunchedEffect(Unit) {
         var tick = 0
         while (true) {
@@ -437,6 +459,10 @@ fun PlayerScreen(nav: Navigator, insets: PaddingValues) {
     }
     fun leave() {
         val current = item
+        // TV en directo se abre por este canal, en su categoría, aunque se salga con un error (como en la TV).
+        if (isLive && current?.channel != null && nav.previousRoute == Routes.LIVE) {
+            graph.playback.setReturnFocus(Routes.LIVE, current.itemId)
+        }
         when {
             // De vuelta a TV en directo: la previsualización se queda este reproductor y el canal sigue sin recargar.
             isLive && error == null && current?.channel != null && nav.previousRoute == Routes.LIVE -> {

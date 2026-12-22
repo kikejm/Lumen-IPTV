@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
@@ -65,7 +66,9 @@ import app.lumentv.ui.components.Gap
 import app.lumentv.ui.components.GlassPanel
 import app.lumentv.ui.components.KeyHints
 import app.lumentv.ui.components.LText
+import app.lumentv.ui.components.ListScrollbar
 import app.lumentv.ui.components.ReconnectPill
+import app.lumentv.ui.components.RecordSeenChannel
 import app.lumentv.ui.components.rememberStreamReconnect
 import app.lumentv.ui.components.TopBar
 import app.lumentv.ui.components.VideoSurface
@@ -79,7 +82,6 @@ import app.lumentv.ui.screens.live.LiveViewModel
 import app.lumentv.ui.theme.Lumen
 import app.lumentv.ui.theme.LumenDimens
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 private val SLOT_GAP = 6.dp
 private val HINTS_HEIGHT = 30.dp
@@ -201,6 +203,9 @@ private fun MultiViewGrid(layout: MultiLayout) {
             players[i].prepare()
         }
     }
+    // Historial de canales compartido con TV en directo: entra el canal que se ve. Aquí no se quita ninguno: con
+    // varias señales a la vez, un fallo puede ser del límite de conexiones de la cuenta.
+    for (i in 0 until layout.slots) RecordSeenChannel(players[i], channels[i], playlist)
     LaunchedEffect(focusedSlot) { players.forEachIndexed { i, p -> p.volume = if (i == focusedSlot) 1f else 0f } }
     LaunchedEffect(Unit) {
         repeat(10) {
@@ -331,8 +336,6 @@ private fun MultiViewGrid(layout: MultiLayout) {
                 playWhenReady = true
                 volume = if (slotIndex == focusedSlot) 1f else 0f
             }
-            // Historial de canales compartido con TV en directo.
-            graph.appScope.launch { graph.library.recordChannel(p.id, ch) }
             pickerFor = null
         }
     }
@@ -359,17 +362,30 @@ private fun ChannelPicker(onDismiss: () -> Unit, onPick: (ChannelEntity) -> Unit
                     onSelect = { vm.selectedCategory.value = it.id },
                     modifier = Modifier.width(240.dp).fillMaxHeight(),
                 )
-                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp), contentPadding = PaddingValues(6.dp)) {
-                    items(channels, key = { it.streamId }) { ch ->
-                        FocusSurface(
-                            onClick = { onPick(ch) },
-                            modifier = Modifier.fillMaxWidth().then(if (ch.streamId == channels.first().streamId) Modifier.focusRequester(firstChannel) else Modifier), containerColor = Color.Transparent, focusedScale = 1.02f, radius = 10.dp) {
-                            Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Artwork(ch.logo, ch.name, Modifier.size(width = 48.dp, height = 32.dp), radius = 6.dp)
-                                LText(ch.name, style = Lumen.type.callout, maxLines = 1, color = c.textPrimary)
+                Box(Modifier.weight(1f).fillMaxHeight()) {
+                    val listState = rememberLazyListState()
+                    LazyColumn(
+                        Modifier.fillMaxWidth().padding(end = 8.dp),
+                        state = listState,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        contentPadding = PaddingValues(6.dp),
+                    ) {
+                        items(channels, key = { it.streamId }) { ch ->
+                            FocusSurface(
+                                onClick = { onPick(ch) },
+                                modifier = Modifier.fillMaxWidth().then(if (ch.streamId == channels.first().streamId) Modifier.focusRequester(firstChannel) else Modifier),
+                                containerColor = Color.Transparent,
+                                focusedScale = 1.02f,
+                                radius = 10.dp,
+                            ) {
+                                Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Artwork(ch.logo, ch.name, Modifier.size(width = 48.dp, height = 32.dp), radius = 6.dp)
+                                    LText(ch.name, style = Lumen.type.callout, maxLines = 1, color = c.textPrimary)
+                                }
                             }
                         }
                     }
+                    ListScrollbar(listState, Modifier.align(Alignment.CenterEnd).padding(vertical = 6.dp))
                 }
             }
         }

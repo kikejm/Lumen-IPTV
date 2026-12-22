@@ -4,6 +4,9 @@ import android.content.Context
 import android.content.Intent
 import android.net.VpnService
 import android.util.Log
+import app.lumentv.core.net.isVpnActive
+import app.lumentv.core.net.vpnNetwork
+import app.lumentv.core.util.countryName
 import app.lumentv.data.db.VpnServerEntity
 import app.lumentv.data.settings.SettingsRepository
 import com.wireguard.android.backend.GoBackend
@@ -13,9 +16,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -35,11 +41,20 @@ sealed interface VpnState {
     data class Connecting(val server: VpnServerEntity) : VpnState
     data class Connected(val server: VpnServerEntity, val since: Long, val appOnly: Boolean) : VpnState
     data class Failed(val message: String, val server: VpnServerEntity?) : VpnState
+
+    /**
+     * La VPN la ha puesto otra app (p. ej. la de Proton VPN) y el tráfico de IPTV sale por ella. Android no dice cuál
+     * es ni a qué servidor va: el país se deduce de la IP pública. [network] cambia si esa VPN se reconecta.
+     */
+    data class External(val network: String) : VpnState
 }
 
 data class VpnStats(val rxBytes: Long, val txBytes: Long, val lastHandshakeMs: Long)
 
-data class PublicIp(val ip: String, val country: String, val countryCode: String, val city: String)
+data class PublicIp(val ip: String, val country: String, val countryCode: String, val city: String) {
+    /** País en español, o `null` si el servicio no lo ha dado. */
+    val countryLabel: String? get() = countryCode.takeIf { it.isNotBlank() }?.let(::countryName)
+}
 
 /**
  * Túnel WireGuard embebido (librería oficial `com.wireguard.android:tunnel`, backend Go en userspace).
@@ -60,14 +75,35 @@ class VpnManager(
     private var backend: GoBackend? = null
     private var statsJob: Job? = null
 
+    /** Estado del túnel propio. */
     private val _state = MutableStateFlow<VpnState>(VpnState.Disconnected)
-    val state: StateFlow<VpnState> = _state.asStateFlow()
+
+    /** Lo que ve la UI: el túnel propio o, si no está en uso, la VPN de otra app ([VpnState.External]). */
+    val state: StateFlow<VpnState> = visibleVpnState(_state, context.vpnNetwork())
+        .stateIn(scope, SharingStarted.Eagerly, VpnState.Disconnected)
 
     private val _stats = MutableStateFlow<VpnStats?>(null)
     val stats: StateFlow<VpnStats?> = _stats.asStateFlow()
 
     private val _publicIp = MutableStateFlow<PublicIp?>(null)
     val publicIp: StateFlow<PublicIp?> = _publicIp.asStateFlow()
+    private var ipJob: Job? = null
+
+    init {
+        // Otra app pone, cambia o quita su VPN: la IP (y el país) de antes ya no valen.
+        scope.launch {
+            var external: VpnState.External? = null
+            state.collect { s ->
+                val now = s as? VpnState.External
+                if (now == external) return@collect
+                external = now
+                if (now != null || s is VpnState.Disconnected) {
+                    _publicIp.value = null
+                    refreshPublicIp(delayMs = 1_000)
+                }
+            }
+        }
+    }
 
     private val tunnel = object : Tunnel {
         override fun getName() = TUNNEL_NAME
@@ -83,6 +119,9 @@ class VpnManager(
     fun permissionIntent(): Intent? = VpnService.prepare(context)
 
     val isConnected: Boolean get() = _state.value is VpnState.Connected
+
+    /** Otra app tiene puesta su VPN. Conectar la propia la cortaría: solo cabe una (y basta con pedir el permiso). */
+    val isExternalActive: Boolean get() = !isConnected && context.isVpnActive()
 
     suspend fun connect(server: VpnServerEntity): Result<Unit> = mutex.withLock {
         withContext(Dispatchers.IO) {
@@ -132,15 +171,22 @@ class VpnManager(
         connect(current.server)
     }
 
-    fun refreshPublicIp() {
-        scope.launch(Dispatchers.IO) {
-            _publicIp.value = runCatching {
+    @Synchronized
+    fun refreshPublicIp(delayMs: Long = 0) {
+        ipJob?.cancel()
+        ipJob = scope.launch(Dispatchers.IO) {
+            delay(delayMs)
+            val ip = runCatching {
+                // Una conexión reutilizada seguiría saliendo por la red de antes y daría la IP antigua.
+                ipClient.connectionPool.evictAll()
                 ipClient.newCall(Request.Builder().url("https://ipwho.is/").build()).execute().use { resp ->
                     val obj = json.parseToJsonElement(resp.body?.string().orEmpty()) as JsonObject
                     fun s(k: String) = (obj[k] as? JsonPrimitive)?.contentOrNull.orEmpty()
                     PublicIp(s("ip"), s("country"), s("country_code"), s("city"))
                 }
             }.getOrNull()
+            ensureActive() // una consulta más nueva la ha sustituido
+            _publicIp.value = ip
         }
     }
 

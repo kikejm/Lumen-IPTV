@@ -121,6 +121,7 @@ fun SpeedTestScreen(nav: Navigator, insets: PaddingValues) {
         label = "arc",
     )
     val vpnServer = (vpn as? VpnState.Connected)?.server
+    val viaVpn = vpnServer != null || vpn is VpnState.External
 
     Column(Modifier.fillMaxSize().padding(insets)) {
         Box(Modifier.padding(horizontal = 16.dp)) { TopBar(nav, "Test de velocidad", showBack = true, showActions = false) }
@@ -159,9 +160,9 @@ fun SpeedTestScreen(nav: Navigator, insets: PaddingValues) {
                     Tile(Icons.Rounded.Dns, "Proveedor", result?.iptvLatencyMs?.let { "$it ms" } ?: "—", c.accent, Modifier.weight(1f))
                     Tile(
                         Icons.Rounded.Shield,
-                        if (vpnServer != null) "Vía VPN" else "Conexión",
-                        vpnServer?.name ?: "Directa",
-                        if (vpnServer != null) c.success else c.textSecondary,
+                        if (viaVpn) "Vía VPN" else "Conexión",
+                        vpnServer?.name ?: if (viaVpn) "De otra app" else "Directa",
+                        if (viaVpn) c.success else c.textSecondary,
                         Modifier.weight(1f),
                     )
                 }
@@ -169,7 +170,7 @@ fun SpeedTestScreen(nav: Navigator, insets: PaddingValues) {
                 error?.let {
                     LText("Error: $it", style = Lumen.type.callout, color = c.danger, textAlign = TextAlign.Center)
                 }
-                result?.takeIf { !running }?.let { r -> Diagnosis(r.downloadMbps, vpnServer != null) }
+                result?.takeIf { !running }?.let { r -> Diagnosis(r.downloadMbps, viaVpn) }
 
                 PillButton(
                     when {
@@ -185,7 +186,7 @@ fun SpeedTestScreen(nav: Navigator, insets: PaddingValues) {
                 )
                 LText(
                     "«Latencia» es el tiempo de respuesta de internet; «Proveedor», el de tu servidor IPTV." +
-                        if (vpnServer != null) " La medida incluye el túnel VPN." else "",
+                        if (viaVpn) " La medida incluye el túnel VPN." else "",
                     style = Lumen.type.caption, color = c.textTertiary, textAlign = TextAlign.Center,
                 )
             }
