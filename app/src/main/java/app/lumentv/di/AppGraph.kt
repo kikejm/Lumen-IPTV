@@ -14,6 +14,7 @@ import app.lumentv.data.db.LumenDatabase
 import app.lumentv.data.db.PlaylistType
 import app.lumentv.data.epg.EpgRepository
 import app.lumentv.data.library.LibraryRepository
+import app.lumentv.data.novelty.NoveltyRepository
 import app.lumentv.data.playlist.PlaylistRepository
 import app.lumentv.data.settings.ParentalControl
 import app.lumentv.data.settings.SettingsRepository
@@ -86,6 +87,7 @@ class AppGraph(val app: Application) {
     val epg = EpgRepository(db, http, xtream, playlists, settings, app.cacheDir)
     val library = LibraryRepository(db)
     val parental = ParentalControl(settings)
+    val novelties = NoveltyRepository(app, settings)
 
     val playback = PlaybackSession()
     val streams = StreamResolver(playlists, xtream, settings)

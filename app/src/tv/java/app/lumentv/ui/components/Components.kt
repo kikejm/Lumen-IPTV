@@ -74,10 +74,16 @@ fun FocusSurface(
     focusedContentColor: Color = Lumen.colors.textPrimary,
     focusedScale: Float = LumenDimens.focusScale,
     showRing: Boolean = true,
+    ringColor: Color = Lumen.colors.focusRing,
+    ringWidth: Dp = 2.dp,
+    /** Hueco entre la superficie y el anillo; 0 = pegado al borde. */
+    ringGap: Dp = 0.dp,
     showGlow: Boolean = true,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(radius)
+    // El trazo se dibuja centrado en el borde: con hueco hay que sumarle medio grosor.
+    val ring = Border(BorderStroke(ringWidth, ringColor), inset = if (ringGap > 0.dp) ringGap + ringWidth / 2 else 0.dp, shape = shape)
     Surface(
         onClick = onClick,
         onLongClick = onLongClick,
@@ -93,7 +99,7 @@ fun FocusSurface(
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = focusedScale),
         border = ClickableSurfaceDefaults.border(
-            focusedBorder = if (showRing) Border(BorderStroke(2.dp, Lumen.colors.focusRing), shape = shape) else Border.None,
+            focusedBorder = if (showRing) ring else Border.None,
         ),
         glow = ClickableSurfaceDefaults.glow(
             focusedGlow = if (showGlow) Glow(elevationColor = Lumen.colors.focusRing.copy(alpha = 0.18f), elevation = 12.dp) else Glow.None,

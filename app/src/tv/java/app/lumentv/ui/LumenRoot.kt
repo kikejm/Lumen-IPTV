@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -34,6 +35,8 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import app.lumentv.di.AppGraph
 import app.lumentv.ui.components.LText
+import app.lumentv.ui.components.NoveltyHost
+import app.lumentv.ui.components.NoveltyWindow
 import app.lumentv.ui.navigation.LocalGraph
 import app.lumentv.ui.navigation.MainTabs
 import app.lumentv.ui.navigation.Navigator
@@ -121,6 +124,11 @@ private fun LumenNavHost(startOnboarding: Boolean) {
             }
         }
         ExitHint(visible = exitArmed, modifier = Modifier.align(Alignment.BottomCenter))
+
+        val playlist by LocalGraph.current.playlists.active.collectAsState(initial = null)
+        NoveltyHost(nav, onHome = entry?.destination?.route == Routes.HOME && playlist != null && !exitArmed) { novelty, onClose ->
+            NoveltyWindow(novelty, onClose)
+        }
     }
 }
 
